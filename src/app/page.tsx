@@ -1,65 +1,99 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { useCallback, useState } from "react";
+import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
+import MidpointToggle from "@/components/MidpointToggle";
+import { encodeResultsUrl } from "@/lib/maps";
+import type { AddressLocation, MidpointMode } from "@/lib/types";
+
+// Dynamic import to avoid SSR issues with Google Maps API
+const AddressInput = dynamic(() => import("@/components/AddressInput"), {
+  ssr: false,
+  loading: () => (
+    <div className="h-12 bg-gray-100 rounded-xl animate-pulse" />
+  ),
+});
+
+export default function HomePage() {
+  const router = useRouter();
+  const [locationA, setLocationA] = useState<AddressLocation | null>(null);
+  const [locationB, setLocationB] = useState<AddressLocation | null>(null);
+  const [mode, setMode] = useState<MidpointMode>("geo");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSubmit = useCallback(async () => {
+    if (!locationA || !locationB) {
+      setError("Please select both addresses from the dropdown.");
+      return;
+    }
+    setLoading(true);
+    setError(null);
+
+    const url = encodeResultsUrl({
+      addrA: locationA.address,
+      addrB: locationB.address,
+      latA: locationA.latLng.lat,
+      lngA: locationA.latLng.lng,
+      latB: locationB.latLng.lat,
+      lngB: locationB.latLng.lng,
+      mode,
+      category: "food",
+    });
+
+    router.push(url);
+  }, [locationA, locationB, mode, router]);
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
+    <main className="min-h-screen bg-gradient-to-br from-emerald-50 via-teal-50 to-cyan-50 flex flex-col items-center justify-center p-4">
+      <div className="w-full max-w-md">
+        {/* Logo / Hero */}
+        <div className="text-center mb-8">
+          <div className="text-6xl mb-3">📍</div>
+          <h1 className="text-4xl font-bold text-gray-900 tracking-tight">
+            Meet in the Middle
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+          <p className="text-gray-500 mt-2 text-lg">
+            Find the perfect spot between two places
           </p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+
+        {/* Card */}
+        <div className="bg-white rounded-2xl shadow-xl p-6 space-y-5">
+          <AddressInput
+            label="Your location"
+            placeholder="Enter your address..."
+            onSelect={setLocationA}
+          />
+          <AddressInput
+            label="Their location"
+            placeholder="Enter their address..."
+            onSelect={setLocationB}
+          />
+
+          <MidpointToggle mode={mode} onChange={setMode} />
+
+          {error && (
+            <p className="text-red-500 text-sm text-center">{error}</p>
+          )}
+
+          <button
+            onClick={handleSubmit}
+            disabled={loading || !locationA || !locationB}
+            className="w-full bg-emerald-500 hover:bg-emerald-600 disabled:bg-gray-200
+                       text-white disabled:text-gray-400 font-semibold py-3.5 rounded-xl
+                       transition-colors text-lg shadow-sm disabled:cursor-not-allowed
+                       active:scale-95"
           >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+            {loading ? "Finding middle..." : "Find the Middle"}
+          </button>
         </div>
-      </main>
-    </div>
+
+        <p className="text-center text-xs text-gray-400 mt-4">
+          Start typing an address and select from the dropdown
+        </p>
+      </div>
+    </main>
   );
 }
